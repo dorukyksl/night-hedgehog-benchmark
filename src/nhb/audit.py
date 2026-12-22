@@ -29,13 +29,19 @@ input{vertical-align:middle;width:160px}</style>
 <button onclick="back()">Geri (←)</button>
 <label>Parlaklık <input type=range id=b min=50 max=400 value=100 oninput="i.style.filter=`brightness(${b.value}%)`"></label></div>
 <script>
-let q=[],k=0;const i=document.getElementById('i'),b=document.getElementById('b'),n=document.getElementById('n');
+let q=[],k=0,busy=true;const i=document.getElementById('i'),b=document.getElementById('b'),n=document.getElementById('n');
 fetch('/todo').then(r=>r.json()).then(d=>{q=d.ids;k=0;show()});
-function show(){if(k>=q.length){n.textContent='Bitti, teşekkürler. Pencereyi kapatabilirsin.';i.src='';return}
+// No answer is taken while the last one is being saved or the next picture is loading.
+i.onload=()=>{busy=false};
+function show(){busy=true;if(k>=q.length){n.textContent='Bitti, teşekkürler. Pencereyi kapatabilirsin.';i.removeAttribute('src');return}
  n.textContent=`Kalan: ${q.length-k}`;i.src='/img/'+q[k]}
-function a(v){if(k<q.length)fetch('/answer',{method:'POST',body:JSON.stringify({id:q[k],answer:v})}).then(r=>{if(r.ok){k++;show()}else alert('Kaydedilemedi')})}
-function back(){if(k>0){k--;show()}}
-onkeydown=e=>({e:()=>a('yes'),h:()=>a('no'),b:()=>a('unsure'),ArrowLeft:back}[e.key]||(()=>{}))()
+function a(v){if(busy||k>=q.length)return;busy=true;
+ fetch('/answer',{method:'POST',body:JSON.stringify({id:q[k],answer:v})}).then(r=>{if(!r.ok)throw 0;k++;show()})
+ .catch(()=>{busy=false;alert('Kaydedilemedi, tekrar dene')})}
+function back(){if(k>0&&(!busy||k>=q.length)){k--;show()}}
+const keys={e:()=>a('yes'),h:()=>a('no'),b:()=>a('unsure'),arrowleft:back};
+onkeydown=e=>{const f=keys[e.key.toLowerCase()];if(!f||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+ e.preventDefault();f()}
 </script>"""
 
 
