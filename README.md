@@ -1,0 +1,223 @@
+# How often does a night camera miss a hedgehog?
+
+In 2021, 18 robot mowers were tested with dead hedgehogs, and every one of them
+had to touch the hedgehog to notice it
+([Rasmussen et al., 2021](https://doi.org/10.3390/ani11051191)). Newer mowers
+have cameras, and some makers say these also see hedgehogs at night
+([example](https://www.husqvarna.com/uk/learn-and-discover/pro-robotics-news-article)).
+I could not find a public number for how often such a camera misses one. This
+project measures it for a few methods on public trail camera pictures and asks
+what fewer misses cost in needless stops.
+
+Only software and public data are used. **No robot mower was tested**, neither
+from Husqvarna nor from anyone else, and this work has no connection to any
+manufacturer. The pictures come from trail cameras in New Zealand. The numbers
+compare methods and show what makes a hedgehog hard to see. They do not describe
+any product.
+
+![Missed hedgehogs against needless stops](results/figures/tradeoff.png)
+
+*Night pictures. Each line shows what a method can do at every threshold, lower
+left is better. The dots are the thresholds chosen beforehand on other camera
+sites, for 5 % needless stops.*
+
+## Results
+
+814 night pictures of hedgehogs from 84 camera sites, none of them used in
+training. The threshold is fixed on other sites so that 5 % of the pictures
+without a hedgehog stop the robot. The brackets are 95 % intervals.
+
+If the robot should stop **only for hedgehogs**, a cat, rabbit, rat or possum
+that stops it counts as a needless stop:
+
+| method | missed, new sites | needless stops there | missed, unseen project | needless stops there |
+|---|---|---|---|---|
+| CLIP, not trained on this task | 73 % (63 to 81) | 6.1 % | 35 % (28 to 43) | 27 % |
+| **small network, fine-tuned** | **28 % (21 to 35)** | 2.9 % | **23 % (17 to 30)** | 10 % |
+| the same network in int8 | 29 % (22 to 36) | 3.7 % | 23 % (17 to 30) | 14 % |
+
+If it may stop **for any animal**, only stops for empty pictures are needless:
+
+| method | missed, new sites | needless stops there | missed, unseen project |
+|---|---|---|---|
+| CLIP, not trained on this task | 61 % (51 to 71) | 6.3 % | 24 % (17 to 31) |
+| MegaDetector | **13 % (9 to 18)** | 7.8 % | 24 % (19 to 29) |
+| small network, fine-tuned | 19 % (13 to 25) | 7.5 % | **13 % (8 to 19)** |
+| the same network in int8 | 20 % (14 to 26) | 6.7 % | 15 % (9 to 21) |
+
+What I take from this:
+
+- **Size decides.** Hedgehogs smaller than 10 % of the picture height are
+  missed in 55 % of the pictures, those above 45 % in 1 %. On a robot, small
+  in the picture mostly means far away.
+- **What counts as a needless stop matters a lot.** Letting the robot stop for
+  every animal cuts the misses of the same network from 28 % to 19 % on new
+  sites and from 23 % to 13 % on the unseen project. I added this second rule
+  after seeing that MegaDetector fails completely under the first one.
+- **A fixed threshold does not travel.** The unseen project has no empty
+  pictures, so compare pictures of other animals only: there the same threshold
+  gives 3.6 % needless stops on new sites (1.7 to 6.1) and 10 % on the unseen
+  project (5.8 to 16).
+- **int8 costs little here.** The file shrinks from 12.0 to 3.4 MB. The miss rate
+  changes by between -0.3 and +2.2 percentage points over the four comparisons,
+  well inside the intervals. Needless stops on the unseen project rise from 10
+  to 14 %.
+- **Brightness makes no clear difference.** Over all pictures the bright ones
+  look harder, but only because the Wellington pictures are both brighter and
+  harder. Within Wellington and within the rest the difference disappears.
+- **Daylight is not covered.** The test has 8 daytime hedgehogs and the network
+  misses all 8. That is too few for a rate, and training had only 4 of them, but
+  it should not be used by day. Without a hedgehog it stopped in 0 % and 0.8 %
+  of the daytime pictures.
+
+MegaDetector was trained on one of the two data sets and on part of the other,
+so its numbers may be too good. It only says "animal", so at 5 % needless stops
+in the first table it misses every hedgehog and is left out there.
+
+The tables show the first of three training runs, a choice made before looking
+at the test. Over the three runs the network misses 26 to 28 % on new sites and
+19 to 23 % on the unseen project when it stops only for hedgehogs, and 19 to
+23 % and 13 to 15 % when it stops for any animal.
+
+## Where it misses
+
+![Miss rate by size, project and brightness](results/figures/where_it_misses.png)
+
+*The small network at the first table's threshold, all 814 pictures. "None
+found" means that MegaDetector sees no animal either. Groups with fewer than
+five camera sites are left out.*
+
+213 of the 814 pictures are missed. In 76 of them the animal is smaller than
+15 % of the picture height. In 67 MegaDetector finds no animal at all. Some of
+those really are empty: the cameras take bursts, and a burst carries one label
+even if the hedgehog has already left. Counting only pictures in which
+MegaDetector sees an animal, the network misses 24 % instead of 28 % on new
+sites and 14 % instead of 23 % on the unseen project. The truth is probably
+somewhere between, because MegaDetector also overlooks real hedgehogs.
+
+![Missed pictures](results/figures/missed_examples.png)
+
+*Missed pictures, from the smallest animal to the largest. The boxes are from
+MegaDetector. Pictures: New Zealand Department of Conservation and Anton et al.
+(2018), via LILA, cropped. The last one does not look like a hedgehog to me, so
+the labels are not perfect either.*
+
+**Not done yet:** a person has not checked the test labels. `python -m
+nhb.audit` opens a local page that shows all 814 pictures, mixed with others and
+without label or score, and asks whether a hedgehog is visible. Until that is
+done, the miss rates include pictures that may show no hedgehog.
+
+## Data
+
+Both sets are on LILA under the Community Data License Agreement, permissive
+variant 1.0:
+
+- [Trail Camera Images of New Zealand Animals](https://lila.science/datasets/nz-trailcams),
+  New Zealand Department of Conservation. The page gives no citation text.
+- [Wellington Camera Traps](https://lila.science/datasets/wellingtoncameratraps):
+  Anton, Hartley, Geldenhuis and Wittmer (2018), *Monitoring the mammalian fauna
+  of urban areas using remote cameras and citizen science*, Journal of Urban
+  Ecology 4(1).
+
+The hedgehog in New Zealand is the European hedgehog, the species that also
+lives in Swedish gardens.
+
+The sample has 4,703 pictures (4.4 GB to download, fetched one by one). The
+list with web address, SHA-256 and split is in
+[benchmark/frames.csv](benchmark/frames.csv).
+
+| | camera sites | night hedgehog | night empty | night cat, rabbit, rat, possum |
+|---|---|---|---|---|
+| training | 115 | 686 | 342 | 498 |
+| validation | 34 | 262 | 229 | 218 |
+| test, new sites | 54 | 503 | 268 | 359 |
+| test, unseen project (EFH) | 30 | 311 | 0 | 228 |
+
+Six things in the data could have made the result wrong:
+
+- **Copies.** The New Zealand set contains a cleaned copy of the Wellington set
+  (project `WLG`): 57 % of its files have the same name in both. Only the
+  original is used.
+- **Unknown sites.** 21,632 of the 24,163 hedgehog pictures in project `TGH`
+  have the site `unknown`. They cannot be split by site, so they are left out.
+- **One site, two names.** Wellington writes the same site as `0632` and `632`.
+  A search for near-identical pictures across the splits found it
+  (`scripts/check_leakage.py`). The sample was already drawn, so 16 sites were
+  merged and 62 pictures moved to the split that held the rest of their site.
+- **Info bars.** The cameras print their name, brand and the time on the
+  picture. The top 5 % and the bottom 10 % are cut off, which sometimes also
+  cuts an animal at the edge.
+- **The clock.** Many pictures with a daytime clock are infrared. Night is
+  decided from the picture: infrared frames have no colour
+  ([histogram](results/figures/night_check.png)).
+- **No empty pictures.** The New Zealand set has none, so all of them come from
+  Wellington. The first draw gave only 44 at night for setting the threshold. A
+  second draw, made before the reported network was trained, added 566.
+
+## Method
+
+Pictures of one class at one site less than 10 minutes apart count as one
+event. One random picture per event is kept, with a cap per site. Whole sites
+go to training, validation or test. Project `EFH` is never used for training or
+for choosing anything. `EFD`, which is in the training set, uses the same camera
+brand, so `EFH` is new ground but not a completely new kind of picture. It has
+no empty pictures, so its needless stops are for other animals only.
+
+In the first table empty pictures count for half of the needless stops and cat,
+rabbit, rat and possum for one eighth each. The intervals come from drawing
+whole camera sites with replacement, because pictures from one site look alike.
+
+The small network is EfficientNet-Lite0 with 3.0 M parameters. My first version
+averaged over the whole picture and learned slowly on the validation sites. A
+hedgehog often fills only a few percent of the picture, so this version scores
+26 x 16 cells and takes a soft maximum. Boxes from MegaDetector tell it during
+training where the animal is. They are not used for the test, but the network
+is therefore not fully independent of MegaDetector.
+
+CLIP is ViT-B/16 (LAION-2B weights) and compares the picture with a few
+sentences such as "a hedgehog in the grass at night".
+
+## What this does not show
+
+- A trail camera hangs still and has its own infrared flash. A mower camera
+  moves, sits low and has a different light.
+- Rates are per picture. A robot sees many pictures of the same hedgehog, so it
+  gets more chances, but those pictures are alike. I did not measure misses per
+  encounter or needless stops per hour.
+- A trail camera takes a picture because something moved. A hedgehog that curls
+  up and sits still may be rare in this data.
+- Distance is not known. The size in the picture stands in for it.
+- Speed was timed on a laptop only: 7 ms per picture for int8 and 17 ms for the
+  full network (Apple M4 Pro, one CPU thread). That says little about the chip
+  in a mower.
+- New Zealand gardens and bush are not Swedish lawns.
+
+## Reproduce
+
+You need [uv](https://docs.astral.sh/uv/), about 5 GB of downloads and
+preferably an Apple or NVIDIA GPU.
+
+```bash
+./run_all.sh
+```
+
+The download checks every picture against the frozen list. I ran the script once
+in a clean copy on the same machine, with the pictures already downloaded, and
+it took 21 minutes on an Apple M4 Pro and gave the same results file and the
+same int8 network byte for byte. Another machine or another PyTorch version will
+give slightly different numbers.
+
+The tests and a run of the int8 network on 64 small pictures that ship with the
+repository take under a minute and need neither the data nor PyTorch:
+
+```bash
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
+.venv/bin/python -m pytest -q && .venv/bin/python -m nhb.sample
+```
+
+GitHub Actions runs the same two commands.
+
+## Licence
+
+The code is under the MIT licence. The pictures in `sample/` and in the figures
+keep the licence of the data sets, see [sample/README.md](sample/README.md).
