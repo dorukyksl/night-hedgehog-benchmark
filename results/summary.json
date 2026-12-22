@@ -1155,5 +1155,37 @@
    }
   }
  },
- "checked_labels": null
+ "checked_labels": {
+  "checked": 74,
+  "hedgehog_label": {
+   "yes": 33,
+   "no": 19,
+   "unsure": 14
+  },
+  "other_label": {
+   "empty": {
+    "no": 4,
+    "unsure": 1
+   },
+   "possum": {
+    "no": 1
+   },
+   "rat": {
+    "yes": 2
+   }
+  },
+  "nobody_sees_an_animal": 8,
+  "hedgehog": {
+   "missed": 18,
+   "of": 66,
+   "missed_without_those": 10,
+   "of_without_those": 58
+  },
+  "animal": {
+   "missed": 12,
+   "of": 66,
+   "missed_without_those": 4,
+   "of_without_those": 58
+  }
+ }
 }

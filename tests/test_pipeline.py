@@ -53,7 +53,11 @@ def test_report_and_figures(fake_data):
         audit.save(i, a)
     chk = report.checked_labels()
     assert chk["hedgehog_label"]["no"] == 5
-    assert chk["hedgehog/fp32"]["test"]["n"] == len(hog) - 5
+    boxes = pd.read_parquet(C.DATA / "boxes.parquet").set_index("id").md_conf
+    nobody = int((boxes[hog.id[:5]] < 0.2).sum())
+    assert chk["nobody_sees_an_animal"] == nobody
+    assert chk["hedgehog"]["of"] == len(hog)
+    assert chk["hedgehog"]["of_without_those"] == len(hog) - nobody
     figures.run()
     assert (C.RESULTS / "figures" / "tradeoff.png").stat().st_size > 10_000
     g = json.loads((C.RESULTS / "where_it_misses.json").read_text())

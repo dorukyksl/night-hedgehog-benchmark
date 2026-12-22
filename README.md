@@ -25,7 +25,9 @@ sites, for 5 % needless stops.*
 
 814 night pictures of hedgehogs from 84 camera sites, none of them used in
 training. The threshold is fixed on other sites so that 5 % of the pictures
-without a hedgehog stop the robot. The brackets are 95 % intervals.
+without a hedgehog stop the robot. The brackets are 95 % intervals. Some pictures
+labelled hedgehog show none, so the miss rates are probably too high
+([more on this](#where-it-misses)).
 
 If the robot should stop **only for hedgehogs**, a cat, rabbit, rat or possum
 that stops it counts as a needless stop:
@@ -102,10 +104,22 @@ MegaDetector. Pictures: New Zealand Department of Conservation and Anton et al.
 (2018), via LILA, cropped. The last one does not look like a hedgehog to me, so
 the labels are not perfect either.*
 
-**Not done yet:** a person has not checked the test labels. `python -m
-nhb.audit` opens a local page that shows all 814 pictures, mixed with others and
-without label or score, and asks whether a hedgehog is visible. Until that is
-done, the miss rates include pictures that may show no hedgehog.
+**A small blind check of the labels.** I looked at 74 test pictures in random
+order without seeing the label or the score (`python -m nhb.audit`, answers in
+[benchmark/audit.csv](benchmark/audit.csv)). 66 of them are labelled hedgehog. I
+saw one in 33, was not sure in 14 and saw none in 19.
+
+My answers are not good enough to replace the labels. I took both rats for
+hedgehogs, and a second look at the 19 pictures, enlarged and with the label
+known, shows a hedgehog in at least seven of them, mostly at the edge or in the
+glare. The useful part is where two agree: in 8 of the 66 neither I nor
+MegaDetector found an animal, and the network counts as missing all 8. Without
+them it misses 10 of 58 in this sample instead of 18 of 66. In one of the 8
+something may be hidden behind a bait cage.
+
+So the miss rates in the tables are probably too high, but 74 pictures are too
+few to say by how much. The other 748 pictures labelled hedgehog have not been
+checked by a person.
 
 ## Data
 

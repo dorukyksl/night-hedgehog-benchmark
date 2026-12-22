@@ -66,25 +66,26 @@ def groups(df, thr):
 
 
 def checked_labels():
-    """Miss rate on pictures where a person, not knowing the label or the score,
-    said that a hedgehog is visible. None until the check has been done."""
+    """What a person saw in a blind look at some night test pictures. None without answers.
+
+    The answers have mistakes of their own, so they do not replace the labels. The part to
+    rely on is the pictures in which neither the person nor MegaDetector sees an animal.
+    """
     from .audit import answers
     a = answers()
     if not a:
         return None
-    m = manifest()
-    m = m[m.id.isin(a)].assign(seen=lambda d: d.id.map(a))
-    hog = m[m.label == C.POSITIVE]
-    out = {"checked": len(m), "hedgehog_label": hog.seen.value_counts().to_dict(),
-           "other_label": m[m.label != C.POSITIVE].seen.value_counts().to_dict()}
+    df = table("fp32").merge(pd.read_parquet(C.DATA / "boxes.parquet")[["id", "md_conf"]], on="id")
+    d = df[df.id.isin(a)].assign(seen=lambda x: x.id.map(a))
+    hog, other = d[d.label == C.POSITIVE], d[d.label != C.POSITIVE]
+    nobody = (hog.seen == "no") & (hog.md_conf < 0.2)
+    out = {"checked": len(d), "hedgehog_label": hog.seen.value_counts().to_dict(),
+           "other_label": {k: g.seen.value_counts().to_dict() for k, g in other.groupby("label")},
+           "nobody_sees_an_animal": int(nobody.sum())}
     for policy in C.POLICIES:
-        for name in METHODS:
-            df = table(name)
-            thr = thresholds(df, policy)[C.PRIMARY_IDLE]
-            d = df[df.id.isin(hog.id[hog.seen == "yes"])]
-            out[f"{policy}/{name}"] = {
-                s: dict(n=len(g), miss=M.miss_rate(g, thr), miss_ci=M.bootstrap(g, thr, ("miss",))["miss"])
-                for s, g in d.groupby("split")}
+        miss = hog.score < thresholds(df, policy)[C.PRIMARY_IDLE]
+        out[policy] = dict(missed=int(miss.sum()), of=len(hog),
+                           missed_without_those=int(miss[~nobody].sum()), of_without_those=int((~nobody).sum()))
     return out
 
 
