@@ -11,5 +11,9 @@ jobs:
       - run: uv venv --python 3.12 .venv
       - run: uv pip install --python .venv/bin/python -e ".[dev]"
       - run: .venv/bin/python -m pytest -q
+      - name: Show the processor, int8 results can depend on it
+        run: |
+          lscpu | grep "Model name"
+          grep -q vnni /proc/cpuinfo && echo "has VNNI" || echo "no VNNI"
       - name: Score the shipped sample with the shipped int8 model
         run: .venv/bin/python -m nhb.sample

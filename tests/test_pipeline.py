@@ -83,3 +83,13 @@ def test_label_check_page_saves_and_resumes(fake_data):
             urllib.request.urlopen(base + "/answer", json.dumps({"id": "../x", "answer": "yes"}).encode())
     finally:
         srv.shutdown()
+
+
+def test_int8_weights_stay_in_7_bits():
+    """With 8 bits the network breaks without an error on x86 CPUs that have AVX2 but no VNNI."""
+    import onnx
+    from nhb.quantize import INT8
+    weights = [onnx.numpy_helper.to_array(t) for t in onnx.load(INT8).graph.initializer
+               if t.data_type == onnx.TensorProto.INT8 and len(t.dims) > 1]
+    assert len(weights) > 40
+    assert max(np.abs(w.astype(int)).max() for w in weights) <= 64

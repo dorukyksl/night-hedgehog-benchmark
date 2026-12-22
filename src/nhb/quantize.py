@@ -48,7 +48,10 @@ def shrink(calib):
         quant_pre_process(str(FP32), str(pre), skip_symbolic_shape=True)
         quantize_static(str(pre), str(INT8), Reader(), quant_format=QuantFormat.QDQ,
                         per_channel=True, activation_type=QuantType.QUInt8,
-                        weight_type=QuantType.QInt8, calibrate_method=CalibrationMethod.MinMax)
+                        weight_type=QuantType.QInt8, calibrate_method=CalibrationMethod.MinMax,
+                        # 7-bit weights: with 8 bits, x86 CPUs that have AVX2 but no VNNI
+                        # overflow without an error and the scores change completely.
+                        reduce_range=True)
 
 
 def session(path, threads=0):

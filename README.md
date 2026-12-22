@@ -36,7 +36,7 @@ that stops it counts as a needless stop:
 |---|---|---|---|---|
 | CLIP, not trained on this task | 73 % (63 to 81) | 6.1 % | 35 % (28 to 43) | 27 % |
 | **small network, fine-tuned** | **28 % (21 to 35)** | 2.9 % | **23 % (17 to 30)** | 10 % |
-| the same network in int8 | 29 % (22 to 36) | 3.7 % | 23 % (17 to 30) | 14 % |
+| the same network in int8 | 25 % (19 to 32) | 5.9 % | 21 % (15 to 27) | 14 % |
 
 If it may stop **for any animal**, only stops for empty pictures are needless:
 
@@ -45,7 +45,7 @@ If it may stop **for any animal**, only stops for empty pictures are needless:
 | CLIP, not trained on this task | 61 % (51 to 71) | 6.3 % | 24 % (17 to 31) |
 | MegaDetector | **13 % (9 to 18)** | 7.8 % | 24 % (19 to 29) |
 | small network, fine-tuned | 19 % (13 to 25) | 7.5 % | **13 % (8 to 19)** |
-| the same network in int8 | 20 % (14 to 26) | 6.7 % | 15 % (9 to 21) |
+| the same network in int8 | 21 % (15 to 28) | 9.3 % | 16 % (11 to 22) |
 
 What I take from this:
 
@@ -60,10 +60,17 @@ What I take from this:
   pictures, so compare pictures of other animals only: there the same threshold
   gives 3.6 % needless stops on new sites (1.7 to 6.1) and 10 % on the unseen
   project (5.8 to 16).
-- **int8 costs little here.** The file shrinks from 12.0 to 3.4 MB. The miss rate
-  changes by between -0.3 and +2.2 percentage points over the four comparisons,
-  well inside the intervals. Needless stops on the unseen project rise from 10
-  to 14 %.
+- **int8 costs little, but only after a fix.** The file shrinks from 12.0 to
+  3.4 MB and the miss rate changes by between -3.0 and +2.9 percentage points
+  over the four comparisons. Where it falls, needless stops rise (from 2.9 to
+  5.9 % on new sites), so int8 is not better, it only stops more easily.
+- **My first int8 file worked on my laptop and failed elsewhere.** The test on
+  GitHub passed once and then failed on another machine. I could reproduce it in
+  emulation: on x86 processors that have AVX2 but not the newer VNNI
+  instructions the 8-bit weights overflow without any error message, and the
+  network missed 55 % instead of 29 % on new sites. The weights now use 7 bits.
+  The miss rates then agree within 0.4 points on the Apple chip and in emulation
+  with and without AVX2.
 - **Brightness makes no clear difference.** Over all pictures the bright ones
   look harder, but only because the Wellington pictures are both brighter and
   harder. Within Wellington and within the rest the difference disappears.
@@ -218,8 +225,9 @@ preferably an Apple or NVIDIA GPU.
 The download checks every picture against the frozen list. I ran the script once
 in a clean copy on the same machine, with the pictures already downloaded, and
 it took 21 minutes on an Apple M4 Pro and gave the same results file and the
-same int8 network byte for byte. Another machine or another PyTorch version will
-give slightly different numbers.
+same int8 network byte for byte. The int8 step was changed after that, and
+building the new file twice gave the same file. Another machine or another
+PyTorch version will give slightly different numbers.
 
 The tests and a run of the int8 network on 64 small pictures that ship with the
 repository take under a minute and need neither the data nor PyTorch:
