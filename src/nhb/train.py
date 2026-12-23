@@ -2,9 +2,12 @@
 
 The picture label is the main signal. Where MegaDetector published a box for a
 training picture, the box also tells the network which cells hold the animal.
-Boxes are not used on validation or test pictures.
+Boxes are not used on validation or test pictures. Training pictures labelled
+hedgehog in which MegaDetector sees no animal are left out: a burst carries one
+label, and some of its pictures were taken after the hedgehog had left.
 """
 import argparse
+import copy
 import json
 import time
 
@@ -92,13 +95,24 @@ def val_miss(df, score):
                           for q in (0.02, 0.05, 0.1, 0.2)]))
 
 
-def run(seed=0, epochs=16, batch=32, lr=1e-3):
+def average(ema, model, step):
+    """Running mean of the weights, steadier than the weights of any one step."""
+    d = min(0.995, (1 + step) / (10 + step))
+    with torch.no_grad():
+        for e, q in zip(ema.state_dict().values(), model.state_dict().values()):
+            e.copy_(e * d + q * (1 - d) if e.dtype.is_floating_point else q)
+
+
+def run(seed=0, epochs=16, batch=16, lr=7e-4, per_epoch=2070):
     torch.manual_seed(seed)
     rng, dev = np.random.default_rng(seed), device()
     m = manifest()
-    tr, va = m[m.split == "train"], m[m.split == "val"]
+    boxes = pd.read_parquet(C.DATA / "boxes.parquet")
+    tr, va = m[m.split == "train"], m[(m.split == "val") & m.night]
+    seen = tr.id.map(boxes.set_index("id").md_conf) >= 0.2
+    tr = tr[(tr.label != C.POSITIVE) | seen]
     xtr, xva = load(tr.id), load(va.id)
-    masks, known = box_masks(tr, pd.read_parquet(C.DATA / "boxes.parquet"))
+    masks, known = box_masks(tr, boxes)
     y = (tr.label == C.POSITIVE).to_numpy(np.float32)
     # Half hedgehog, half others in the mix the metric uses; night counts triple.
     p = np.where(y == 1, 1 / y.sum(), 0.0)
@@ -106,12 +120,13 @@ def run(seed=0, epochs=16, batch=32, lr=1e-3):
     p *= np.where(tr.night, 3.0, 1.0)
     p /= p.sum()
     model = GridNet().to(dev)
+    ema = copy.deepcopy(model).eval()
     head = [q for n, q in model.named_parameters() if not n.startswith("body.")]
     opt = torch.optim.AdamW([{"params": model.body.parameters(), "lr": lr * 0.4},
                              {"params": head, "lr": lr}], weight_decay=0.02)
-    per_epoch = len(tr) // batch
+    per_epoch //= batch
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, [lr * 0.4, lr], total_steps=epochs * per_epoch, pct_start=0.15)
-    best, log, t0 = (9.0, None), [], time.time()
+    log, t0, step = [], time.time(), 0
     for ep in range(epochs):
         model.train()
         total = 0.0
@@ -126,17 +141,19 @@ def run(seed=0, epochs=16, batch=32, lr=1e-3):
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             opt.step()
             sched.step()
-            total += loss.item()
-        v = val_miss(va, predict(model, xva, dev))
+            step += 1
+            average(ema, model, step)
+            total += loss.detach()
+        total = float(total)
+        v = val_miss(va, predict(ema, xva, dev, 48))
         log.append(dict(epoch=ep, loss=total / per_epoch, val_miss=v))
         print(f"seed {seed} epoch {ep:2d} loss {total / per_epoch:.3f} val miss {v:.3f} {time.time() - t0:.0f} s", flush=True)
-        if v < best[0]:
-            best = (v, {k: t.detach().cpu().clone() for k, t in model.state_dict().items()})
-    model.load_state_dict(best[1])
+    # The last averaged weights count, not the best epoch: with 34 validation
+    # sites the best epoch is partly luck.
     (C.DATA / "models").mkdir(exist_ok=True)
-    torch.save(best[1], C.DATA / "models" / f"seed{seed}.pt")
+    torch.save({k: t.cpu() for k, t in ema.state_dict().items()}, C.DATA / "models" / f"seed{seed}.pt")
     (C.DATA / "models" / f"seed{seed}.json").write_text(json.dumps(log))
-    pd.DataFrame(dict(id=m.id, score=predict(model, load(m.id), dev))).to_parquet(
+    pd.DataFrame(dict(id=m.id, score=predict(ema, load(m.id), dev, 48))).to_parquet(
         C.DATA / f"scores_small_seed{seed}.parquet")
 
 

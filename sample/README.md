@@ -1,7 +1,7 @@
 64 small grey pictures from the test sites of
 [Wellington Camera Traps](https://lila.science/datasets/wellingtoncameratraps)
 (Anton, Hartley, Geldenhuis and Wittmer, 2018), used by the automatic test.
-Changes to the originals: info bars cut off, reduced to 416 x 256, colour removed.
+Changes to the originals: info bars cut off, reduced to 640 x 384, colour removed.
 `expected.csv` gives the web address of each original.
 
 The pictures are shared under the

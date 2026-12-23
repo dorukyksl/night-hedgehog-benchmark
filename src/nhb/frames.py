@@ -8,7 +8,9 @@ from PIL import Image
 
 from . import config as C
 
-W, H = 416, 256
+# The first network used 416 x 256. On the validation sites it missed three of four
+# hedgehogs smaller than 10 % of the picture height.
+W, H = 640, 384
 # Above this the frame has real colour. See results/figures/night_check.png.
 COLOUR_LIMIT = 3.0
 

@@ -1,6 +1,7 @@
 """Turn the score files into results/summary.json, summary.md and the error breakdown."""
 import json
 
+import numpy as np
 import pandas as pd
 
 from . import config as C, metrics as M
@@ -13,9 +14,15 @@ METHODS = {
     "int8": "small network, int8",
 }
 SEEDS = ("small_seed0", "small_seed1", "small_seed2")
+# Night scores of the first network's three training runs, kept so that both networks
+# can be compared on the same pictures.
+FIRST = C.ROOT / "benchmark" / "first_network_scores.csv"
 
 
 def scores(name):
+    if name.startswith("first_run"):
+        d = pd.read_csv(FIRST, dtype={"id": str})
+        return pd.DataFrame(dict(id=d.id, score=d[name.removeprefix("first_")]))
     if name == "megadetector":
         return pd.read_parquet(C.DATA / "boxes.parquet")[["id", "md_conf"]].rename(columns={"md_conf": "score"})
     return pd.read_parquet(C.DATA / f"scores_{name}.parquet")
@@ -89,6 +96,44 @@ def checked_labels():
     return out
 
 
+def against_first(n=4000):
+    """Second network against the first on the same night pictures, mean of three training
+    runs each. One run is not enough: the runs differ, mostly on the unseen project."""
+    if not FIRST.exists():
+        return None
+    m = manifest()
+    m = m[m.night & (m.split != "train")]
+    nets = {"first": [table(f"first_run{k}", m) for k in range(3)], "second": [table(s, m) for s in SEEDS]}
+    out = {}
+    for policy, mix in C.POLICIES.items():
+        for split in ("test", "heldout"):
+            here = m[m.split == split]
+            hog, neg = here.label == C.POSITIVE, here.label.isin(mix.keys())
+            w = M.negative_weights(here.label[neg], mix) if neg.any() else None
+            row, missed = {}, {}
+            for net, runs in nets.items():
+                missed[net], each = [], []
+                for d in runs:
+                    t, x = thresholds(d, policy)[C.PRIMARY_IDLE], d[d.split == split].set_index("id").score
+                    x_hog, x_neg = x[here.id[hog]].to_numpy(), x[here.id[neg]].to_numpy()
+                    missed[net].append(x_hog < t)
+                    each.append({"missed": float((x_hog < t).mean())})
+                    if w is not None:
+                        each[-1]["idle"] = float(np.average(x_neg >= t, weights=w))
+                        for q in (0.05, 0.10):      # both networks stop equally often on this split
+                            each[-1][f"missed_at_{q:g}_idle"] = float((x_hog < M.threshold_at(x_neg, w, q)).mean())
+                row[net] = {k: float(np.mean([e[k] for e in each])) for k in each[0]}
+                row[net]["missed_each_run"] = [e["missed"] for e in each]
+            diff = np.mean(missed["second"], axis=0) - np.mean(missed["first"], axis=0)
+            code, sites = pd.factorize(here.site[hog])
+            draws = np.random.default_rng(C.SEED).multinomial(len(sites), np.full(len(sites), 1 / len(sites)), size=n)
+            boot = draws @ np.bincount(code, weights=diff) / (draws @ np.bincount(code))
+            row["difference"] = float(diff.mean())
+            row["difference_ci"] = [float(v) for v in np.percentile(boot, [2.5, 97.5])]
+            out[f"{policy}/{split}"] = row
+    return out
+
+
 def pct(x):
     return "0" if x == 0 else f"{100 * x:.1f}" if x < 0.0995 else f"{100 * x:.0f}"
 
@@ -141,6 +186,7 @@ def run():
                         if (C.DATA / f"scores_{s}.parquet").exists()} for p in C.POLICIES}
     res["extras"] = {n: extras(n) for n in ("clip", "fp32", "int8")}
     res["checked_labels"] = checked_labels()
+    res["against_first"] = against_first()
     C.RESULTS.mkdir(exist_ok=True)
     (C.RESULTS / "summary.json").write_text(json.dumps(res, indent=1) + "\n")
     (C.RESULTS / "summary.md").write_text(markdown(res))

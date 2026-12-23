@@ -4,7 +4,7 @@
 body{font:10pt/1.42 "Helvetica Neue",Arial,sans-serif;color:#191919;margin:0}
 h1{font-size:17pt;line-height:1.2;margin:0 0 2pt}h2{font-size:11pt;margin:9pt 0 2pt}
 p{margin:0 0 5pt}.by{color:#666;margin-bottom:8pt}
-img{width:100%;display:block;margin:4pt 0 2pt}.cap{font-size:8.5pt;color:#555;margin-bottom:6pt}
+img{width:88%;display:block;margin:4pt 0 2pt}.cap{font-size:8.5pt;color:#555;margin-bottom:6pt}
 table{border-collapse:collapse;width:100%;font-size:9pt;margin:3pt 0 6pt}
 th,td{text-align:left;padding:2.5pt 6pt 2.5pt 0;border-bottom:.6pt solid #ddd}th{font-weight:600}
 ul{margin:0;padding-left:13pt}li{margin-bottom:2pt}
@@ -13,28 +13,30 @@ ul{margin:0;padding-left:13pt}li{margin-bottom:2pt}
 <p class="by">Doruk Yuksel. Code and data list: night-hedgehog-benchmark</p>
 <p>In a 2021 test with dead hedgehogs, all 18 robot mowers had to touch the hedgehog to notice it (Rasmussen et al.). Newer
 mowers have night cameras, but I could not find a public number for how often they miss a hedgehog. I measured it
-for three methods on 814 night pictures of hedgehogs from 84 public trail camera sites, none used in training. The
+for two ready-made models and two small networks that I trained, on 814 night pictures of hedgehogs from 84 public trail camera sites, none used in training. The
 stop threshold was fixed on other sites, so that 5 % of the pictures without a hedgehog stop the robot.</p>
 <img src="../results/figures/tradeoff.png" alt="">
 <p class="cap">Lower left is better. Dots: the thresholds chosen beforehand.</p>
 <table><tr><th>hedgehog pictures missed (95 % interval)</th><th>new camera sites</th><th>unseen project</th></tr>
 <tr><td>CLIP, not trained on this task, stop only for hedgehogs</td><td>73 % (63 to 81)</td><td>35 % (28 to 43)</td></tr>
-<tr><td>Small network, stop only for hedgehogs</td><td>28 % (21 to 35)</td><td>23 % (17 to 30)</td></tr>
-<tr><td>Small network, stop for any animal</td><td>19 % (13 to 25)</td><td>13 % (8 to 19)</td></tr>
+<tr><td>First small network, stop only for hedgehogs</td><td>28 % (21 to 35)</td><td>23 % (17 to 30)</td></tr>
+<tr><td><b>Second small network, stop only for hedgehogs</b></td><td><b>17 % (11 to 24)</b></td><td><b>16 % (11 to 20)</b></td></tr>
+<tr><td>Second small network, stop for any animal</td><td>17 % (11 to 24)</td><td>15 % (11 to 19)</td></tr>
 <tr><td>MegaDetector, stop for any animal</td><td>13 % (9 to 18)</td><td>24 % (19 to 29)</td></tr></table>
 <h2>What I learned</h2>
-<ul><li><b>Size decides.</b> Hedgehogs under 10 % of the picture height are missed in 55 % of the pictures, those
-above 45 % in 1 %.</li>
-<li><b>The stopping rule matters a lot.</b> Stopping for every animal cuts the misses of the same
-network by about a third to a half.</li>
-<li><b>A fixed threshold does not travel.</b> On pictures of other animals the same threshold gave 3.6 % needless
-stops on new sites and 10 % on the unseen project.</li>
-<li><b>int8 costs little, after a fix.</b> The file shrinks from 12.0 to 3.4 MB and the miss rate changes by at most 3 points. My first int8 file missed 55 % instead of 29 % on older x86 processors, because its weights overflowed there.</li></ul>
+<ul><li><b>Size decides.</b> Hedgehogs under 10 % of the picture height are missed in 34 % of the pictures, those
+above 45 % in 3 %.</li>
+<li><b>A larger picture helped most.</b> Over three training runs each, the second network (640 x 384 instead of 416 x 256, 640 more
+training pictures) misses 17 instead of 27 % on new sites and 17 instead of 21 % on the unseen project. I knew the first test
+results when I built it, but chose its settings on other sites.</li>
+<li><b>A fixed threshold does not travel.</b> On pictures of other animals the same threshold gave 6.1 % needless
+stops on new sites and 16 % on the unseen project.</li>
+<li><b>int8 costs little, after a fix.</b> The file shrinks from 12.0 to 3.4 MB and the miss rate changes by at most 1.4 points. My first int8 file missed far more on older x86 processors, because its weights overflowed there.</li></ul>
 <h2>What it does not show</h2>
 <p>No robot mower was tested and no manufacturer is involved. The pictures come from trail cameras in New Zealand, not
 from a mower on a Swedish lawn. Rates are per picture, not per encounter or per hour of mowing. MegaDetector was
 trained on part of this data, so its numbers may be too good. Some pictures labelled hedgehog show none, so the miss rates are probably too high:
-counting only those where MegaDetector sees an animal, the 28 % and 23 % become 24 % and 14 %. Daytime is not covered.</p>
+counting only those where MegaDetector sees an animal, the 17 % and 16 % become 12 % and 9 %. Daytime is not covered.</p>
 <p class="cap">Data: Trail Camera Images of New Zealand Animals (NZ Department of Conservation) and Wellington Camera Traps
 (Anton et al., 2018), via LILA, CDLA permissive 1.0. Rasmussen et al. (2021), Animals 11(5), 1191.</p>
 </html>

@@ -39,9 +39,23 @@ def fake_data(tmp_path, monkeypatch):
     return m
 
 
-def test_report_and_figures(fake_data):
+def test_report_and_figures(fake_data, tmp_path, monkeypatch):
     from nhb import figures, report
+    monkeypatch.setattr(report, "FIRST", tmp_path / "first.csv")
+    assert report.against_first() is None
+    first, second = (pd.read_parquet(C.DATA / f"scores_{k}.parquet") for k in ("clip", "fp32"))
+    pd.DataFrame(dict(id=first.id, run0=first.score, run1=first.score, run2=first.score)).to_csv(report.FIRST, index=False)
+    for s in report.SEEDS:
+        second.to_parquet(C.DATA / f"scores_{s}.parquet")
     res = report.run()
+    # The made-up first network is weaker, and its unseen project has no empty pictures.
+    vs = res["against_first"]
+    old, new = vs["hedgehog/test"]["first"], vs["hedgehog/test"]["second"]
+    assert vs["hedgehog/test"]["difference_ci"][1] < 0 and new["missed_at_0.05_idle"] < old["missed_at_0.05_idle"]
+    # The same scores must give the same miss rate as the main table.
+    assert new["missed"] == pytest.approx(res["hedgehog"]["fp32"]["0.05"]["test"]["miss"])
+    assert old["missed"] == pytest.approx(res["hedgehog"]["clip"]["0.05"]["test"]["miss"])
+    assert "idle" not in vs["animal/heldout"]["first"]
     good, bad = (res["hedgehog"][k]["0.05"]["test"]["miss"] for k in ("fp32", "clip"))
     assert good < bad
     # The unseen project has no empty pictures, so this must stay unmeasured.

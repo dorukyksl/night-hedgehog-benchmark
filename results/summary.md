@@ -4,8 +4,8 @@
 |---|---|---|---|---|
 | CLIP, not trained on this task | 73 % (63 to 81) | 6.1 % | 35 % (28 to 43) | 27 % |
 | MegaDetector (any animal) | 100 % (100 to 100) | 6.4 % | 100 % (100 to 100) | 12 % |
-| small network, fine-tuned | 28 % (21 to 35) | 2.9 % | 23 % (17 to 30) | 10 % |
-| small network, int8 | 25 % (19 to 32) | 5.9 % | 21 % (15 to 27) | 14 % |
+| small network, fine-tuned | 17 % (11 to 24) | 4.5 % | 16 % (11 to 20) | 16 % |
+| small network, int8 | 16 % (10 to 22) | 7.0 % | 15 % (10 to 20) | 15 % |
 
 **Stop for any animal (only empty pictures count as idle stops)**
 
@@ -13,5 +13,5 @@
 |---|---|---|---|---|
 | CLIP, not trained on this task | 61 % (51 to 71) | 6.3 % | 24 % (17 to 31) | no empty pictures |
 | MegaDetector (any animal) | 13 % (9.1 to 18) | 7.8 % | 24 % (19 to 29) | no empty pictures |
-| small network, fine-tuned | 19 % (13 to 25) | 7.5 % | 13 % (7.8 to 19) | no empty pictures |
-| small network, int8 | 21 % (15 to 28) | 9.3 % | 16 % (11 to 22) | no empty pictures |
+| small network, fine-tuned | 17 % (11 to 24) | 3.0 % | 15 % (11 to 19) | no empty pictures |
+| small network, int8 | 16 % (10 to 22) | 7.1 % | 15 % (9.8 to 20) | no empty pictures |

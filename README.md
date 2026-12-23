@@ -35,8 +35,9 @@ that stops it counts as a needless stop:
 | method | missed, new sites | needless stops there | missed, unseen project | needless stops there |
 |---|---|---|---|---|
 | CLIP, not trained on this task | 73 % (63 to 81) | 6.1 % | 35 % (28 to 43) | 27 % |
-| **small network, fine-tuned** | **28 % (21 to 35)** | 2.9 % | **23 % (17 to 30)** | 10 % |
-| the same network in int8 | 25 % (19 to 32) | 5.9 % | 21 % (15 to 27) | 14 % |
+| first small network, fine-tuned | 28 % (21 to 35) | 2.9 % | 23 % (17 to 30) | 10 % |
+| **second small network, fine-tuned** | **17 % (11 to 24)** | 4.5 % | **16 % (11 to 20)** | 16 % |
+| the second network in int8 | 16 % (10 to 22) | 7.0 % | 15 % (10 to 20) | 15 % |
 
 If it may stop **for any animal**, only stops for empty pictures are needless:
 
@@ -44,72 +45,95 @@ If it may stop **for any animal**, only stops for empty pictures are needless:
 |---|---|---|---|
 | CLIP, not trained on this task | 61 % (51 to 71) | 6.3 % | 24 % (17 to 31) |
 | MegaDetector | **13 % (9 to 18)** | 7.8 % | 24 % (19 to 29) |
-| small network, fine-tuned | 19 % (13 to 25) | 7.5 % | **13 % (8 to 19)** |
-| the same network in int8 | 21 % (15 to 28) | 9.3 % | 16 % (11 to 22) |
+| first small network, fine-tuned | 19 % (13 to 25) | 7.5 % | **13 % (8 to 19)** |
+| second small network, fine-tuned | 17 % (11 to 24) | 3.0 % | 15 % (11 to 19) |
+| the second network in int8 | 16 % (10 to 22) | 7.1 % | 15 % (10 to 20) |
+
+**Why two networks.** The first one was finished before I opened the test
+pictures. It missed small hedgehogs most often. The second one sees the picture at
+640 x 384 instead of 416 x 256 and has 640 more training pictures. I already
+knew the first test results when I built it, so for the second network the test
+is no longer completely blind. I chose its settings on the validation sites
+only, fixed beforehand what would count as better, and then scored the test
+once.
 
 What I take from this:
 
 - **Size decides.** Hedgehogs smaller than 10 % of the picture height are
-  missed in 55 % of the pictures, those above 45 % in 1 %. On a robot, small
+  missed in 34 % of the pictures, those above 45 % in 3 %. On a robot, small
   in the picture mostly means far away.
-- **What counts as a needless stop matters a lot.** Letting the robot stop for
-  every animal cuts the misses of the same network from 28 % to 19 % on new
-  sites and from 23 % to 13 % on the unseen project. I added this second rule
-  after seeing that MegaDetector fails completely under the first one.
+- **A larger picture helped most.** On the validation sites, averaged over
+  needless stop rates from 2 to 20 %, the first network missed 26 %. More and
+  cleaner training pictures alone brought this to 23 % (one training run), the
+  larger picture on top of that to 16 % (three runs).
+- **One training run is not enough to compare.** The tables show one run of each
+  network, and on the unseen project that pair makes the gain look twice as
+  large as it is. Averaged over three runs each, the second network misses 17
+  instead of 27 % on new sites (9.9 points less, interval 7.1 to 12.7) and 17
+  instead of 21 % on the unseen project (3.8 points less, 1.7 to 5.9).
+- **The gain is not bought with more stops.** With thresholds that make both
+  networks stop needlessly in 5 % of the pictures, the second one misses 17
+  instead of 25 % on new sites and 23 instead of 37 % on the unseen project
+  (three runs each).
+- **If the robot may stop for any animal, less is gained:** 17 instead of 21 %
+  missed on new sites (4.3 points less, 1.8 to 6.8) and no clear change on the
+  unseen project (16 and 14 %, 2.1 points more, -0.5 to 4.8). I added this second
+  rule after seeing that MegaDetector fails completely under the first one.
 - **A fixed threshold does not travel.** The unseen project has no empty
   pictures, so compare pictures of other animals only: there the same threshold
-  gives 3.6 % needless stops on new sites (1.7 to 6.1) and 10 % on the unseen
-  project (5.8 to 16).
+  gives 6.1 % needless stops on new sites (3.3 to 9.6) and 16 % on the unseen
+  project (11 to 22). Between the three runs of the second network the rate on the
+  unseen project goes from 8 to 16 %.
 - **int8 costs little, but only after a fix.** The file shrinks from 12.0 to
-  3.4 MB and the miss rate changes by between -3.0 and +2.9 percentage points
-  over the four comparisons. Where it falls, needless stops rise (from 2.9 to
-  5.9 % on new sites), so int8 is not better, it only stops more easily.
+  3.4 MB and the miss rate changes by between -1.4 and 0.0 percentage points
+  over the four comparisons. Needless stops on new sites rise from 4.5 to 7.0 %,
+  so int8 is not better, it only stops more easily.
 - **My first int8 file worked on my laptop and failed elsewhere.** The test on
   GitHub passed once and then failed on another machine. I could reproduce it in
   emulation: on x86 processors that have AVX2 but not the newer VNNI
   instructions the 8-bit weights overflow without any error message, and the
-  network missed 55 % instead of 29 % on new sites. The weights now use 7 bits.
-  The miss rates then agree within 0.4 points on the Apple chip and in emulation
-  with and without AVX2.
-- **Brightness makes no clear difference.** Over all pictures the bright ones
-  look harder, but only because the Wellington pictures are both brighter and
-  harder. Within Wellington and within the rest the difference disappears.
+  first network missed 55 % instead of 29 % on new sites. The weights now use 7 bits.
+  The miss rates of the second network then agree to 0.1 points on the Apple chip
+  and in emulation with and without AVX2.
+- **Brightness makes no clear difference**, neither within the Wellington
+  pictures nor within the rest.
 - **Daylight is not covered.** The test has 8 daytime hedgehogs and the network
-  misses all 8. That is too few for a rate, and training had only 4 of them, but
-  it should not be used by day. Without a hedgehog it stopped in 0 % and 0.8 %
-  of the daytime pictures.
+  misses 7. That is too few for a rate, and training had only 4 of them, but it
+  should not be used by day. Without a hedgehog it stopped in 0.3 % and 0.4 % of
+  the daytime pictures.
 
 MegaDetector was trained on one of the two data sets and on part of the other,
 so its numbers may be too good. It only says "animal", so at 5 % needless stops
 in the first table it misses every hedgehog and is left out there.
 
-The tables show the first of three training runs, a choice made before looking
-at the test. Over the three runs the network misses 26 to 28 % on new sites and
-19 to 23 % on the unseen project when it stops only for hedgehogs, and 19 to
-23 % and 13 to 15 % when it stops for any animal.
+For both networks the tables show the first of three training runs, a choice
+made before looking at the test. Over its three runs the second network misses
+17 % each time on new sites and 16 to 19 % on the unseen project when it stops
+only for hedgehogs, and 16 to 17 % and 15 to 19 % when it stops for any animal.
+For the first network it was 26 to 28 %, 19 to 23 %, 19 to 23 % and 13 to 15 %.
 
 ## Where it misses
 
 ![Miss rate by size, project and brightness](results/figures/where_it_misses.png)
 
-*The small network at the first table's threshold, all 814 pictures. "None
+*The second network at the first table's threshold, all 814 pictures. "None
 found" means that MegaDetector sees no animal either. Groups with fewer than
 five camera sites are left out.*
 
-213 of the 814 pictures are missed. In 76 of them the animal is smaller than
-15 % of the picture height. In 67 MegaDetector finds no animal at all. Some of
+135 of the 814 pictures are missed. In 35 of them the animal is smaller than
+15 % of the picture height. In 54 MegaDetector finds no animal at all. Some of
 those really are empty: the cameras take bursts, and a burst carries one label
 even if the hedgehog has already left. Counting only pictures in which
-MegaDetector sees an animal, the network misses 24 % instead of 28 % on new
-sites and 14 % instead of 23 % on the unseen project. The truth is probably
+MegaDetector sees an animal, the network misses 12 % instead of 17 % on new
+sites and 9 % instead of 16 % on the unseen project. The truth is probably
 somewhere between, because MegaDetector also overlooks real hedgehogs.
 
 ![Missed pictures](results/figures/missed_examples.png)
 
 *Missed pictures, from the smallest animal to the largest. The boxes are from
 MegaDetector. Pictures: New Zealand Department of Conservation and Anton et al.
-(2018), via LILA, cropped. The last one does not look like a hedgehog to me, so
-the labels are not perfect either.*
+(2018), via LILA, cropped. The seventh may not be a hedgehog at all, so the
+labels are not perfect either.*
 
 **A small blind check of the labels.** I looked at 74 test pictures in random
 order without seeing the label or the score (`python -m nhb.audit`, answers in
@@ -120,9 +144,9 @@ My answers are not good enough to replace the labels. I took both rats for
 hedgehogs, and a second look at the 19 pictures, enlarged and with the label
 known, shows a hedgehog in at least seven of them, mostly at the edge or in the
 glare. The useful part is where two agree: in 8 of the 66 neither I nor
-MegaDetector found an animal, and the network counts as missing all 8. Without
-them it misses 10 of 58 in this sample instead of 18 of 66. In one of the 8
-something may be hidden behind a bait cage.
+MegaDetector found an animal, and both networks count as missing all 8. Without
+them the second one misses 7 of 58 in this sample instead of 15 of 66. In one of the
+8 something may be hidden behind a bait cage.
 
 So the miss rates in the tables are probably too high, but 74 pictures are too
 few to say by how much. The other 748 pictures labelled hedgehog have not been
@@ -143,13 +167,13 @@ variant 1.0:
 The hedgehog in New Zealand is the European hedgehog, the species that also
 lives in Swedish gardens.
 
-The sample has 4,703 pictures (4.4 GB to download, fetched one by one). The
+The sample has 5,343 pictures (5.0 GB to download, fetched one by one). The
 list with web address, SHA-256 and split is in
 [benchmark/frames.csv](benchmark/frames.csv).
 
 | | camera sites | night hedgehog | night empty | night cat, rabbit, rat, possum |
 |---|---|---|---|---|
-| training | 115 | 686 | 342 | 498 |
+| training | 115 | 1,016 | 399 | 728 |
 | validation | 34 | 262 | 229 | 218 |
 | test, new sites | 54 | 503 | 268 | 359 |
 | test, unseen project (EFH) | 30 | 311 | 0 | 228 |
@@ -173,7 +197,7 @@ Six things in the data could have made the result wrong:
   ([histogram](results/figures/night_check.png)).
 - **No empty pictures.** The New Zealand set has none, so all of them come from
   Wellington. The first draw gave only 44 at night for setting the threshold. A
-  second draw, made before the reported network was trained, added 566.
+  second draw, made before any reported network was trained, added 566.
 
 ## Method
 
@@ -184,16 +208,25 @@ for choosing anything. `EFD`, which is in the training set, uses the same camera
 brand, so `EFH` is new ground but not a completely new kind of picture. It has
 no empty pictures, so its needless stops are for other animals only.
 
+The 640 extra training pictures of the second network come from the same 115
+training sites. MegaDetector's published results picked a frame in which the
+animal is visible, and about half of the added hedgehogs are small. Validation
+and test pictures did not change.
+
 In the first table empty pictures count for half of the needless stops and cat,
 rabbit, rat and possum for one eighth each. The intervals come from drawing
 whole camera sites with replacement, because pictures from one site look alike.
 
-The small network is EfficientNet-Lite0 with 3.0 M parameters. My first version
-averaged over the whole picture and learned slowly on the validation sites. A
-hedgehog often fills only a few percent of the picture, so this version scores
-26 x 16 cells and takes a soft maximum. Boxes from MegaDetector tell it during
-training where the animal is. They are not used for the test, but the network
-is therefore not fully independent of MegaDetector.
+Both small networks are EfficientNet-Lite0 with 3.0 M parameters. My very first
+attempt averaged over the whole picture and learned slowly on the validation
+sites. A hedgehog often fills only a few percent of the picture, so the networks
+here score a grid of cells, 26 x 16 in the first and 40 x 24 in the second, and
+take a soft maximum. Boxes from MegaDetector tell them during training where the
+animal is. The second network also skips the 50 training pictures that are
+labelled hedgehog but show MegaDetector no animal, and uses a running average of
+its weights. I also tried a finer grid (80 x 48). It was not better. The boxes
+are not used for the test, but the networks are not fully independent of
+MegaDetector.
 
 CLIP is ViT-B/16 (LAION-2B weights) and compares the picture with a few
 sentences such as "a hedgehog in the grass at night".
@@ -208,8 +241,9 @@ sentences such as "a hedgehog in the grass at night".
 - A trail camera takes a picture because something moved. A hedgehog that curls
   up and sits still may be rare in this data.
 - Distance is not known. The size in the picture stands in for it.
-- Speed was timed on a laptop only: 7 ms per picture for int8 and 17 ms for the
-  full network (Apple M4 Pro, one CPU thread). That says little about the chip
+- Speed was timed on a laptop only: 17 ms per picture for int8 and 38 ms for the
+  full network (Apple M4 Pro, one CPU thread). The larger picture makes both
+  more than twice as slow as in the first network. That says little about the chip
   in a mower.
 - New Zealand gardens and bush are not Swedish lawns.
 
@@ -222,12 +256,11 @@ preferably an Apple or NVIDIA GPU.
 ./run_all.sh
 ```
 
-The download checks every picture against the frozen list. I ran the script once
-in a clean copy on the same machine, with the pictures already downloaded, and
-it took 21 minutes on an Apple M4 Pro and gave the same results file and the
-same int8 network byte for byte. The int8 step was changed after that, and
-building the new file twice gave the same file. Another machine or another
-PyTorch version will give slightly different numbers.
+The download checks every picture against the frozen list. The three training
+runs take about 50 minutes on an Apple M4 Pro, the rest a few minutes. Another
+machine or another PyTorch version will give slightly different numbers. The
+first network is not trained again. Its code is in commit `1ad8a49`, its scores
+are in [benchmark/first_network_scores.csv](benchmark/first_network_scores.csv).
 
 The tests and a run of the int8 network on 64 small pictures that ship with the
 repository take under a minute and need neither the data nor PyTorch:

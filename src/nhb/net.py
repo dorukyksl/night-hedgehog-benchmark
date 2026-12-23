@@ -1,7 +1,7 @@
 """Small network that looks at the picture cell by cell.
 
 Averaging over the whole picture, the usual way to classify, washes out a
-hedgehog that fills 2 % of it. Here every cell of a 26 x 16 grid gets its own
+hedgehog that fills 2 % of it. Here every cell of a 40 x 24 grid gets its own
 hedgehog score and the picture gets a soft maximum of them.
 """
 import torch

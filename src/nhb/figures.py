@@ -12,8 +12,8 @@ from . import config as C, metrics as M, report as R
 from .frames import COLOUR_LIMIT, load, manifest
 
 INK, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
-COLOUR = {"fp32": "#257de0", "clip": "#f47230", "megadetector": "#00b894"}
-NAME = {"fp32": "small network, fine-tuned", "clip": "CLIP, not trained", "megadetector": "stop for any animal"}
+COLOUR = {"first_run0": "#a3a8ae", "fp32": "#257de0", "clip": "#f47230", "megadetector": "#00b894"}
+NAME = {"first_run0": "first small network", "fp32": "second small network", "clip": "CLIP, not trained", "megadetector": "stop for any animal"}
 plt.rcParams.update({"font.size": 10, "font.family": "sans-serif", "axes.edgecolor": MUTED,
                      "axes.labelcolor": INK, "text.color": INK, "xtick.color": MUTED, "ytick.color": MUTED,
                      "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
@@ -24,9 +24,13 @@ def tradeoff(path):
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.3), sharey=True)
     titles = {"test": "Camera sites not seen in training",
               "heldout": "A project not seen in training (has no empty pictures)"}
+    m = manifest()
+    m = m[m.night & (m.split != "train")]
     for ax, (split, title) in zip(axes, titles.items()):
         for name, col in COLOUR.items():
-            df = R.table(name)
+            if name == "first_run0" and not R.FIRST.exists():
+                continue
+            df = R.table(name, m)
             thr = R.thresholds(df)[C.PRIMARY_IDLE]
             d = df[(df.split == split) & df.night]
             c = M.curve(d)
@@ -37,7 +41,7 @@ def tradeoff(path):
         ax.set_title(title, loc="left", fontsize=11)
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("hedgehog pictures missed, %")
-    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, loc="upper center", ncol=3)
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, loc="upper center", ncol=4)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(path)
     plt.close(fig)

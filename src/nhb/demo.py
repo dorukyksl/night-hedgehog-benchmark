@@ -19,7 +19,7 @@ from .frames import H, W, load, manifest, normalise
 from .quantize import INT8
 
 CELLS = "/Flatten_output_0_DequantizeLinear_Output"     # grid scores just before the soft maximum
-ROWS, COLS = 16, 26
+ROWS, COLS = H // 16, W // 16
 MAX_UPLOAD = 40_000_000
 
 PAGE = """<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -38,7 +38,7 @@ button:hover,label.b:hover{background:#333}button:focus-visible,input:focus-visi
 </style><main><h1>Model bu resimde kirpi görüyor mu?</h1>
 <div class=row><button data-k=hedgehog>Kirpi</button><button data-k=animal>Başka hayvan</button><button data-k=empty>Boş resim</button>
 <button data-k=missed>Modelin kaçırdıkları</button><label class=b><input type=file id=f accept="image/*"><span>Kendi resmim</span></label></div>
-<div id=box><img id=i alt=""><canvas id=c width=26 height=16></canvas></div>
+<div id=box><img id=i alt=""><canvas id=c width=COLS height=ROWS></canvas></div>
 <div id=v>&nbsp;</div><div id=t></div>
 <div id=bar><div id=fill></div><div id=mark></div></div><div class=s id=p></div>
 <div class=row><label class=s><input type=checkbox id=h checked> Modelin baktığı yeri turuncu göster</label></div>
@@ -47,7 +47,7 @@ Model gece görüşlü (kızılötesi) resimler için eğitildi, gündüz fotoğ
 <script>
 const $=x=>document.getElementById(x),names={hedgehog:'kirpi',cat:'kedi',rabbit:'tavşan',rat:'sıçan',possum:'opossum',empty:'boş'};
 let turn=0;
-function draw(d){const g=$('c').getContext('2d'),m=g.createImageData(26,16);
+function draw(d){const g=$('c').getContext('2d'),m=g.createImageData(COLS,ROWS);
  d.cells.forEach((s,k)=>{const a=1/(1+Math.exp(-(s-d.threshold+1)*1.5));m.data.set([255,140,0,a>.15?a*170:0],k*4)});g.putImageData(m,0,0)}
 function show(d,src){$('i').src=src;draw(d);
  $('v').textContent=d.stop?'DUR: kirpi gördü':'DEVAM: kirpi görmedi';$('v').style.color=d.stop?'#ffa733':'#7cc4ff';
@@ -60,9 +60,9 @@ function fail(m){$('v').textContent=m;$('v').style.color='#eee';$('t').textConte
 async function pick(k){const n=++turn;try{const r=await fetch('/pick?'+k);if(!r.ok)throw 0;const d=await r.json();if(n===turn)show(d,'/img/'+d.id)}
  catch{if(n===turn)fail('Sayfa çalışmıyor, sunucu kapanmış olabilir.')}}
 async function own(file){if(!file)return;const n=++turn;let b;
- try{const p=await createImageBitmap(file,{imageOrientation:'from-image'}),r=1.625,w=Math.min(p.width,p.height*r),h=w/r;
-  const c=Object.assign(document.createElement('canvas'),{width:1040,height:640});
-  c.getContext('2d').drawImage(p,(p.width-w)/2,(p.height-h)/2,w,h,0,0,1040,640);b=await new Promise(q=>c.toBlob(q,'image/jpeg',.92))}
+ try{const p=await createImageBitmap(file,{imageOrientation:'from-image'}),r=RATIO,w=Math.min(p.width,p.height*r),h=w/r;
+  const c=Object.assign(document.createElement('canvas'),{width:1040,height:Math.round(1040/r)});
+  c.getContext('2d').drawImage(p,(p.width-w)/2,(p.height-h)/2,w,h,0,0,c.width,c.height);b=await new Promise(q=>c.toBlob(q,'image/jpeg',.92))}
  catch{return fail('Bu dosya açılamadı. JPG ya da PNG dene.')}
  try{const r=await fetch('/own',{method:'POST',body:b});if(!r.ok)throw 0;const d=await r.json();if(n===turn)show(d,URL.createObjectURL(b))}
  catch{fail('Model bu resmi okuyamadı.')}}
@@ -114,7 +114,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         if path == "/":
-            self.reply(PAGE.encode())
+            page = PAGE.replace("COLS", str(COLS)).replace("ROWS", str(ROWS)).replace("RATIO", str(W / H))
+            self.reply(page.encode())
         elif path == "/pick" and self.groups.get(query):
             i = str(self.rng.choice(self.groups[query]))
             self.reply(json.dumps(dict(self.model(load([i])[0]), id=i, label=self.labels[i])).encode(), "application/json")
