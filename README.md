@@ -80,9 +80,11 @@ on the validation sites.
 
 What I take from this:
 
-- **Stopping for any animal is the safer rule.** The third network then misses 2.7 %
-  of the clear hedgehogs on the fresh pictures, instead of 5.7 %. The price is that it
-  also stops for cats and rabbits.
+- **Stopping for any animal is the safer rule, and it costs little.** The third network
+  then misses 2.7 % of the clear hedgehogs on the fresh pictures, instead of 5.7 %. The
+  threshold is lower, so in the reported run cats, rabbits, rats and possums stop the robot in
+  10 instead of 7 % of their pictures on new sites and in 13 instead of 10 % on the unseen
+  project.
 - **Several networks together overlook less than one.** On the validation sites, averaged
   over needless stop rates from 2 to 20 %, one second network missed 17.1 %. The mean
   answer of five networks missed 14.5 %. Five networks are too slow for a robot, so the
@@ -96,10 +98,11 @@ What I take from this:
 - **Size decides.** Hedgehogs smaller than 10 % of the picture height are missed in 28 %
   of the pictures, those above 45 % in 1 %. On a robot, small in the picture mostly
   means far away.
-- **A fixed threshold does not travel well.** The unseen project has no empty pictures,
-  so compare pictures of other animals only: there the same threshold gives 7.1 %
-  needless stops on new sites (4.8 to 9.4) and 9.8 % on the unseen project (6.7 to 13.3).
-  In the three training runs the second number goes from 10 to 13 %.
+- **A fixed threshold may not travel.** The unseen project has no empty pictures,
+  so compare pictures of other animals only. There the same threshold gives 7.1 %
+  needless stops on new sites (4.8 to 9.4) and 9.8 % on the unseen project (6.7 to 13.3),
+  and in all three training runs the second number is higher (10 to 13 %). The intervals
+  overlap, so this is not certain. For the second network the gap was larger (5.6 and 16 %).
 - **int8 costs little, but only after two fixes.** The file shrinks from 12.0 to 3.4 MB.
   Over the four comparisons it misses 0.2 to 2.4 points less than the full network, but it
   also stops needlessly more often (6.6 instead of 5.6 % on new sites), so it is not better,
@@ -287,8 +290,9 @@ preferably an Apple or NVIDIA GPU.
 
 The download checks every picture against the frozen list. The eight training
 runs, five teachers and the third network three times, take about 3.5 hours on an Apple M4
-Pro, the rest a few minutes. I am repeating all of it from the committed code at the moment, the
-result will be noted here. Another machine or another PyTorch version will give
+Pro, the rest a few minutes. Short runs of the training code gave exactly the same
+weights as the experiments behind these numbers. The whole script has not yet run from
+start to end in one go. Another machine or another PyTorch version will give
 slightly different numbers. The second network is rebuilt on the way, as three of the
 teachers. The first one is not, its code is in commit `1ad8a49`. The scores of both are in
 [benchmark/earlier_network_scores.csv](benchmark/earlier_network_scores.csv).
