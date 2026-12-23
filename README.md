@@ -262,9 +262,11 @@ preferably an Apple or NVIDIA GPU.
 ```
 
 The download checks every picture against the frozen list. The three training
-runs take about 50 minutes on an Apple M4 Pro, the rest a few minutes. Another
-machine or another PyTorch version will give slightly different numbers. The
-first network is not trained again. Its code is in commit `1ad8a49`, its scores
+runs take about 50 minutes on an Apple M4 Pro, the rest a few minutes. Training
+the reported network a second time on the same machine gave exactly the same
+weights. I have not run the whole script in one go since I added the second
+network. Another machine or another PyTorch version will give slightly different
+numbers. The first network is not trained again. Its code is in commit `1ad8a49`, its scores
 are in [benchmark/first_network_scores.csv](benchmark/first_network_scores.csv).
 
 The tests and a run of the int8 network on 64 small pictures that ship with the
