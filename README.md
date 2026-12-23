@@ -289,11 +289,13 @@ preferably an Apple or NVIDIA GPU.
 ```
 
 The download checks every picture against the frozen list. The eight training
-runs, five teachers and the third network three times, take about 3.5 hours on an Apple M4
-Pro, the rest a few minutes. Short runs of the training code gave exactly the same
-weights as the experiments behind these numbers. The whole script has not yet run from
-start to end in one go. Another machine or another PyTorch version will give
-slightly different numbers. The second network is rebuilt on the way, as three of the
+runs, five teachers and the third network three times, take about 3 hours on an Apple M4
+Pro, the rest a few minutes. On 23 December 2026 I ran every step after the download again
+from a fresh clone (commit `0af3f20`) on the same laptop. All eight networks, the int8
+file, every score and every number in `results/summary.json` came out identical. The
+pictures were reused, not downloaded a second time.
+
+Another machine or another PyTorch version will give slightly different numbers. The second network is rebuilt on the way, as three of the
 teachers. The first one is not, its code is in commit `1ad8a49`. The scores of both are in
 [benchmark/earlier_network_scores.csv](benchmark/earlier_network_scores.csv).
 

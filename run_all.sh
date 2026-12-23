@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recreates every number and figure. Needs uv, about 7 GB of downloads and preferably
-# an Apple or NVIDIA GPU: the eight training runs take about 3.5 hours on an Apple M4 Pro.
+# an Apple or NVIDIA GPU: the eight training runs take about 3 hours on an Apple M4 Pro.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -d .venv ] || uv venv --python 3.12 .venv
