@@ -98,7 +98,8 @@ def checked_labels():
 
 def against_first(n=4000):
     """Second network against the first on the same night pictures, mean of three training
-    runs each. One run is not enough: the runs differ, mostly on the unseen project."""
+    runs each. One run is not enough: the runs differ, mostly on the unseen project.
+    The interval covers the choice of camera sites, not the luck of training."""
     if not FIRST.exists():
         return None
     m = manifest()

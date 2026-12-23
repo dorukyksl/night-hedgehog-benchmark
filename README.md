@@ -64,17 +64,22 @@ What I take from this:
   in the picture mostly means far away.
 - **A larger picture helped most.** On the validation sites, averaged over
   needless stop rates from 2 to 20 %, the first network missed 26 %. More and
-  cleaner training pictures alone brought this to 23 % (one training run), the
-  larger picture on top of that to 16 % (three runs).
+  cleaner training pictures and averaged weights brought this to 23 % (one
+  training run), the larger picture on top of that to 16 % (three runs).
 - **One training run is not enough to compare.** The tables show one run of each
   network, and on the unseen project that pair makes the gain look twice as
   large as it is. Averaged over three runs each, the second network misses 17
-  instead of 27 % on new sites (9.9 points less, interval 7.1 to 12.7) and 17
-  instead of 21 % on the unseen project (3.8 points less, 1.7 to 5.9).
-- **The gain is not bought with more stops.** With thresholds that make both
-  networks stop needlessly in 5 % of the pictures, the second one misses 17
-  instead of 25 % on new sites and 23 instead of 37 % on the unseen project
-  (three runs each).
+  instead of 27 % on new sites (9.9 points less, 7.1 to 12.7) and 17 instead of
+  21 % on the unseen project (3.8 points less, 1.7 to 5.9). These intervals cover
+  the choice of camera sites, not the luck of training. On the unseen project
+  the runs almost overlap (19 to 23 % and 16 to 19 %), so there the gain at a
+  fixed threshold is small and not certain.
+- **With equally many needless stops the gain is clear.** With thresholds that
+  make both networks stop needlessly in 5 % of the pictures, the second one
+  misses 17 instead of 25 % on new sites and 23 instead of 37 % on the unseen
+  project, and each of its three runs beats each run of the first network. A
+  real robot could not set its threshold this way, because it does not know the
+  new place beforehand.
 - **If the robot may stop for any animal, less is gained:** 17 instead of 21 %
   missed on new sites (4.3 points less, 1.8 to 6.8) and no clear change on the
   unseen project (16 and 14 %, 2.1 points more, -0.5 to 4.8). I added this second
