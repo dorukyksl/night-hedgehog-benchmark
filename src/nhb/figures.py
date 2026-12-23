@@ -76,7 +76,8 @@ def where_it_misses(path, groups):
 def missed_examples(path, df, thr, rows=3, cols=4):
     """Missed pictures in which MegaDetector sees an animal, at most one per site,
     spread evenly from the smallest animal to the largest."""
-    d = df[(df.score < thr) & (df.md_conf >= 0.5)].sort_values("score").drop_duplicates("site").sort_values("box_h")
+    middle = df.box_y + df.box_h / 2      # some animals are in the strips that were cut off
+    d = df[(df.score < thr) & (df.md_conf >= 0.5) & middle.between(C.CROP_TOP, 1 - C.CROP_BOTTOM)].sort_values("score").drop_duplicates("site").sort_values("box_h")
     if len(d) < 2:
         return
     d = d.iloc[np.unique(np.linspace(0, len(d) - 1, min(rows * cols, len(d))).astype(int))]
