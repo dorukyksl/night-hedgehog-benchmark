@@ -32,30 +32,31 @@ def published_boxes(urls):
     return pd.DataFrame.from_dict(out, orient="index", columns=["conf", "h"])
 
 
-old = pd.read_csv(FROZEN, dtype={"id": str}, parse_dates=["time"])
-df = metadata.load_all()
-df["site"] = df.site.str.replace(r"(?<!\d)0+(?=\d)", "", regex=True)
-split = old.drop_duplicates("site").set_index("site").split
-df = df[df.site.map(split) == "train"].sort_values(["site", "label", "time", "file"])
-gap = df.groupby(["site", "label"]).time.diff()
-df["event"] = (gap.isna() | (gap > pd.Timedelta(minutes=C.EVENT_GAP_MIN))).cumsum()
-df = df[~df.event.isin(df.event[df.url.isin(old.url)]) & ((df.time.dt.hour >= 19) | (df.time.dt.hour < 7))]
-df = df.join(published_boxes(set(df.url)), on="url")
-df = df[(df.label == "empty") | (df.conf >= 0.3)]
-df = df.sample(frac=1, random_state=C.SEED + 2).drop_duplicates("event")
+if __name__ == "__main__":
+    old = pd.read_csv(FROZEN, dtype={"id": str}, parse_dates=["time"])
+    df = metadata.load_all()
+    df["site"] = df.site.str.replace(r"(?<!\d)0+(?=\d)", "", regex=True)
+    split = old.drop_duplicates("site").set_index("site").split
+    df = df[df.site.map(split) == "train"].sort_values(["site", "label", "time", "file"])
+    gap = df.groupby(["site", "label"]).time.diff()
+    df["event"] = (gap.isna() | (gap > pd.Timedelta(minutes=C.EVENT_GAP_MIN))).cumsum()
+    df = df[~df.event.isin(df.event[df.url.isin(old.url)]) & ((df.time.dt.hour >= 19) | (df.time.dt.hour < 7))]
+    df = df.join(published_boxes(set(df.url)), on="url")
+    df = df[(df.label == "empty") | (df.conf >= 0.3)]
+    df = df.sample(frac=1, random_state=C.SEED + 2).drop_duplicates("event")
 
-parts = []
-for label, n in WANT.items():
-    d = df[df.label == label]
-    d = d[d.groupby("site").cumcount() < PER_SITE.get(label, 4)]
-    if label == C.POSITIVE:
-        small = d[d.h < 0.15].head(n // 2)
-        d = pd.concat([small, d.drop(small.index)])
-    parts.append(d.head(n))
-new = pd.concat(parts)
-start = int(old.id.astype(int).max()) + 1
-new = new.assign(split="train", id=[f"{start + i:05d}" for i in range(len(new))])
-assert not set(new.url) & set(old.url)
-print(new.groupby("label").agg(n=("id", "size"), sites=("site", "nunique")).to_string())
-print("hedgehogs under 15 % of the picture height:", int((new[new.label == C.POSITIVE].h < 0.15).sum()))
-pd.concat([old, new[["id", "split", "project", "site", "label", "time", "url"]]]).to_csv(FROZEN, index=False)
+    parts = []
+    for label, n in WANT.items():
+        d = df[df.label == label]
+        d = d[d.groupby("site").cumcount() < PER_SITE.get(label, 4)]
+        if label == C.POSITIVE:
+            small = d[d.h < 0.15].head(n // 2)
+            d = pd.concat([small, d.drop(small.index)])
+        parts.append(d.head(n))
+    new = pd.concat(parts)
+    start = int(old.id.astype(int).max()) + 1
+    new = new.assign(split="train", id=[f"{start + i:05d}" for i in range(len(new))])
+    assert not set(new.url) & set(old.url)
+    print(new.groupby("label").agg(n=("id", "size"), sites=("site", "nunique")).to_string())
+    print("hedgehogs under 15 % of the picture height:", int((new[new.label == C.POSITIVE].h < 0.15).sum()))
+    pd.concat([old, new[["id", "split", "project", "site", "label", "time", "url"]]]).to_csv(FROZEN, index=False)

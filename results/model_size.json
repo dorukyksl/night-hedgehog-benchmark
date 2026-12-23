@@ -1,11 +1,11 @@
 {
   "fp32": {
     "bytes": 11965779,
-    "laptop_ms_one_thread": 37.635770480846986
+    "laptop_ms_one_thread": 35.55408352985978
   },
   "int8": {
-    "bytes": 3411879,
-    "laptop_ms_one_thread": 17.17829200788401
+    "bytes": 3413057,
+    "laptop_ms_one_thread": 16.914354026084766
   },
   "seed": 0
 }

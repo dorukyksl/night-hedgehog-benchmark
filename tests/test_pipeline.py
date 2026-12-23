@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from nhb import audit, config as C
+from nhb import audit, config as C, frames
 
 
 @pytest.fixture
@@ -20,11 +20,11 @@ def fake_data(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "OUT", tmp_path / "audit.csv")
     (C.DATA / "frames").mkdir(parents=True)
     n = 900
-    split = rng.choice(["train", "val", "test", "heldout"], n)
+    split = rng.choice(["train", "val", "test", "heldout", "fresh", "fresh_heldout"], n, p=[.2, .24, .16, .16, .12, .12])
     label = rng.choice([C.POSITIVE, *C.NEGATIVES], n)
-    label[(split == "heldout") & (label == "empty")] = "cat"
+    label[np.char.endswith(split, "heldout") & (label == "empty")] = "cat"
     m = pd.DataFrame(dict(id=[f"{i:05d}" for i in range(n)], split=split, label=label,
-                          project=np.where(split == "heldout", "EFH", "WCT"),
+                          project=np.where(np.char.endswith(split, "heldout"), "EFH", np.where(rng.random(n) < 0.05, "TGH", "WCT")),
                           site=[f"{s}{k}" for s, k in zip(split, rng.integers(0, 12, n))],
                           colour_spread=rng.choice([0.0, 12.0], n, p=[0.85, 0.15])))
     m.to_parquet(C.DATA / "manifest.parquet")
@@ -39,19 +39,32 @@ def fake_data(tmp_path, monkeypatch):
     return m
 
 
+def test_unknown_sites_are_never_evaluated(fake_data):
+    m = frames.manifest().set_index("id")
+    raw = fake_data.set_index("id")
+    tgh = raw.project == "TGH"
+    assert set(m.split[tgh]) == {"train", "left out"} and "left out" not in set(m.split[~tgh])
+    assert set(m.split[(raw.split == "fresh") & ~tgh]) == {"test"} and set(m.split[raw.split == "fresh_heldout"]) == {"heldout"}
+    assert (m.fresh == raw.split.str.startswith("fresh")).all()
+
+
 def test_report_and_figures(fake_data, tmp_path, monkeypatch):
     from nhb import figures, report
-    monkeypatch.setattr(report, "FIRST", tmp_path / "first.csv")
-    assert report.against_first() is None
-    first, second = (pd.read_parquet(C.DATA / f"scores_{k}.parquet") for k in ("clip", "fp32"))
-    pd.DataFrame(dict(id=first.id, run0=first.score, run1=first.score, run2=first.score)).to_csv(report.FIRST, index=False)
+    monkeypatch.setattr(report, "EARLIER", tmp_path / "earlier.csv")
+    assert report.compare_networks() is None
+    weak, strong = (pd.read_parquet(C.DATA / f"scores_{k}.parquet") for k in ("clip", "fp32"))
+    pd.DataFrame(dict(id=weak.id, **{c: weak.score for net in ("first", "second") for c in report.NETWORKS[net]})
+                 ).to_csv(report.EARLIER, index=False)
     for s in report.SEEDS:
-        second.to_parquet(C.DATA / f"scores_{s}.parquet")
+        strong.to_parquet(C.DATA / f"scores_{s}.parquet")
     res = report.run()
-    # The made-up first network is weaker, and its unseen project has no empty pictures.
-    vs = res["against_first"]
-    old, new = vs["hedgehog/test"]["first"], vs["hedgehog/test"]["second"]
-    assert vs["hedgehog/test"]["difference_ci"][1] < 0 and new["missed_at_0.05_idle"] < old["missed_at_0.05_idle"]
+    # The made-up earlier networks are weaker, and the unseen project has no empty pictures.
+    vs = res["networks"]
+    old, new = vs["hedgehog/test"]["first"], vs["hedgehog/test"]["third"]
+    assert vs["hedgehog/test"]["third minus first"][2] < 0 and new["missed_at_equal_idle"] < old["missed_at_equal_idle"]
+    assert vs["hedgehog/test"]["second minus first"] == [0, 0, 0]
+    assert vs["hedgehog/both"]["hedgehogs"] == vs["hedgehog/test"]["hedgehogs"] + vs["hedgehog/heldout"]["hedgehogs"]
+    assert 0 < vs["hedgehog/fresh both"]["hedgehogs"] < vs["hedgehog/both"]["hedgehogs"]
     # The same scores must give the same miss rate as the main table.
     assert new["missed"] == pytest.approx(res["hedgehog"]["fp32"]["0.05"]["test"]["miss"])
     assert old["missed"] == pytest.approx(res["hedgehog"]["clip"]["0.05"]["test"]["miss"])
@@ -62,7 +75,7 @@ def test_report_and_figures(fake_data, tmp_path, monkeypatch):
     assert res["animal"]["fp32"]["0.05"]["heldout"]["idle"] is None
     assert "no empty pictures" in (C.RESULTS / "summary.md").read_text()
     assert res["checked_labels"] is None
-    hog = fake_data[(fake_data.label == C.POSITIVE) & (fake_data.split == "test") & (fake_data.colour_spread < 3)]
+    hog = fake_data[(fake_data.label == C.POSITIVE) & (fake_data.split == "test") & (fake_data.colour_spread < 3) & (fake_data.project != "TGH")]
     for i, a in zip(hog.id, ["no"] * 5 + ["yes"] * len(hog)):
         audit.save(i, a)
     chk = report.checked_labels()

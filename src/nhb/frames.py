@@ -16,8 +16,13 @@ COLOUR_LIMIT = 3.0
 
 
 def manifest():
+    """All pictures. `fresh` marks test pictures that were first scored when all three
+    networks were final. TGH pictures are used for training only: a thousand of them come
+    from an unknown camera site, which could be one of the test sites."""
     m = pd.read_parquet(C.DATA / "manifest.parquet")
-    return m.assign(night=m.colour_spread < COLOUR_LIMIT)
+    split = m.split.replace({"fresh": "test", "fresh_heldout": "heldout"})
+    split = split.mask((m.project == "TGH") & (split != "train"), "left out")
+    return m.assign(night=m.colour_spread < COLOUR_LIMIT, fresh=m.split.str.startswith("fresh"), split=split)
 
 
 def load(ids, size=(W, H), folder=None):

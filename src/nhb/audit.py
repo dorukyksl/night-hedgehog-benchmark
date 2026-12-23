@@ -47,7 +47,7 @@ onkeydown=e=>{const f=keys[e.key.toLowerCase()];if(!f||e.repeat||e.metaKey||e.ct
 
 def queue(decoys=120):
     m = manifest()
-    m = m[m.night & m.split.isin(["test", "heldout"])]
+    m = m[m.night & m.split.isin(["test", "heldout"]) & ~m.fresh]
     pos, neg = m[m.label == C.POSITIVE], m[m.label != C.POSITIVE]
     mix = pd.concat([pos, neg.sample(min(decoys, len(neg)), random_state=C.SEED)])
     return list(mix.sample(frac=1, random_state=C.SEED).id)

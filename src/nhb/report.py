@@ -14,15 +14,16 @@ METHODS = {
     "int8": "small network, int8",
 }
 SEEDS = ("small_seed0", "small_seed1", "small_seed2")
-# Night scores of the first network's three training runs, kept so that both networks
-# can be compared on the same pictures.
-FIRST = C.ROOT / "benchmark" / "first_network_scores.csv"
+# Night scores of the first two networks, three training runs each, kept so that all
+# networks can be compared on the same pictures.
+EARLIER = C.ROOT / "benchmark" / "earlier_network_scores.csv"
+NETWORKS = {"first": [f"first{k}" for k in range(3)], "second": [f"second{k}" for k in range(3)], "third": SEEDS}
+CLEAR = 0.15        # a clear hedgehog: MegaDetector finds it and it is taller than this share of the picture
 
 
 def scores(name):
-    if name.startswith("first_run"):
-        d = pd.read_csv(FIRST, dtype={"id": str})
-        return pd.DataFrame(dict(id=d.id, score=d[name.removeprefix("first_")]))
+    if name in NETWORKS["first"] + NETWORKS["second"]:
+        return pd.read_csv(EARLIER, dtype={"id": str}, usecols=["id", name]).rename(columns={name: "score"})
     if name == "megadetector":
         return pd.read_parquet(C.DATA / "boxes.parquet")[["id", "md_conf"]].rename(columns={"md_conf": "score"})
     return pd.read_parquet(C.DATA / f"scores_{name}.parquet")
@@ -83,7 +84,7 @@ def checked_labels():
     if not a:
         return None
     df = table("fp32").merge(pd.read_parquet(C.DATA / "boxes.parquet")[["id", "md_conf"]], on="id")
-    d = df[df.id.isin(a)].assign(seen=lambda x: x.id.map(a))
+    d = df[df.id.isin(a) & df.split.isin(["test", "heldout"])].assign(seen=lambda x: x.id.map(a))
     hog, other = d[d.label == C.POSITIVE], d[d.label != C.POSITIVE]
     nobody = (hog.seen == "no") & (hog.md_conf < 0.2)
     out = {"checked": len(d), "hedgehog_label": hog.seen.value_counts().to_dict(),
@@ -96,43 +97,56 @@ def checked_labels():
     return out
 
 
-def against_first(n=4000):
-    """Second network against the first on the same night pictures, mean of three training
-    runs each. One run is not enough: the runs differ, mostly on the unseen project.
-    The interval covers the choice of camera sites, not the luck of training."""
-    if not FIRST.exists():
+def compare_networks(n=4000):
+    """The three networks on the same night pictures, mean of three training runs each. One
+    run is not enough: runs of the same network differ. `fresh` holds only the pictures that
+    were scored for the first time when all networks were final. The interval covers the
+    choice of camera sites, not the luck of training."""
+    if not EARLIER.exists():
         return None
     m = manifest()
-    m = m[m.night & (m.split != "train")]
-    nets = {"first": [table(f"first_run{k}", m) for k in range(3)], "second": [table(s, m) for s in SEEDS]}
+    m = m[m.night & m.split.isin(["val", "test", "heldout"])]
+    boxes = pd.read_parquet(C.DATA / "boxes.parquet").set_index("id").reindex(m.id)
+    m = m.assign(clear=((boxes.md_conf >= 0.2) & (boxes.box_h > CLEAR)).to_numpy())
+    nets = {net: [table(s, m).score.to_numpy() for s in runs] for net, runs in NETWORKS.items()}
+    val = (m.split == "val").to_numpy()
+    parts = {"test": m.split == "test", "heldout": m.split == "heldout", "both": m.split != "val"}
+    parts |= {f"fresh {k}": v & m.fresh for k, v in parts.items()}
     out = {}
     for policy, mix in C.POLICIES.items():
-        for split in ("test", "heldout"):
-            here = m[m.split == split]
-            hog, neg = here.label == C.POSITIVE, here.label.isin(mix.keys())
-            w = M.negative_weights(here.label[neg], mix) if neg.any() else None
-            row, missed = {}, {}
+        no_hog = m.label.isin(mix.keys()).to_numpy()
+        w = M.negative_weights(m.label[val & no_hog], mix)
+        limit = {net: [M.threshold_at(x[val & no_hog], w, C.PRIMARY_IDLE) for x in runs] for net, runs in nets.items()}
+        for part, here in parts.items():
+            here = here.to_numpy()
+            hog, neg = here & (m.label == C.POSITIVE).to_numpy(), here & no_hog
+            # Empty pictures exist only at the new sites, so "both" has no stop rate of its own there.
+            idle = neg.any() and not (policy == "animal" and part.endswith("both"))
+            w = M.negative_weights(m.label[neg], mix)
+            row = {"hedgehogs": int(hog.sum()), "sites": int(m.site[hog].nunique()), "clear_hedgehogs": int((hog & m.clear).sum())}
+            missed = {net: np.stack([x < t for x, t in zip(runs, limit[net])]) for net, runs in nets.items()}
             for net, runs in nets.items():
-                missed[net], each = [], []
-                for d in runs:
-                    t, x = thresholds(d, policy)[C.PRIMARY_IDLE], d[d.split == split].set_index("id").score
-                    x_hog, x_neg = x[here.id[hog]].to_numpy(), x[here.id[neg]].to_numpy()
-                    missed[net].append(x_hog < t)
-                    each.append({"missed": float((x_hog < t).mean())})
-                    if w is not None:
-                        each[-1]["idle"] = float(np.average(x_neg >= t, weights=w))
-                        for q in (0.05, 0.10):      # both networks stop equally often on this split
-                            each[-1][f"missed_at_{q:g}_idle"] = float((x_hog < M.threshold_at(x_neg, w, q)).mean())
-                row[net] = {k: float(np.mean([e[k] for e in each])) for k in each[0]}
-                row[net]["missed_each_run"] = [e["missed"] for e in each]
-            diff = np.mean(missed["second"], axis=0) - np.mean(missed["first"], axis=0)
-            code, sites = pd.factorize(here.site[hog])
-            draws = np.random.default_rng(C.SEED).multinomial(len(sites), np.full(len(sites), 1 / len(sites)), size=n)
-            boot = draws @ np.bincount(code, weights=diff) / (draws @ np.bincount(code))
-            row["difference"] = float(diff.mean())
-            row["difference_ci"] = [float(v) for v in np.percentile(boot, [2.5, 97.5])]
-            out[f"{policy}/{split}"] = row
+                each = missed[net][:, hog].mean(1)
+                row[net] = {"missed": float(each.mean()), "missed_each_run": each.tolist(),
+                            "clear_missed": float(missed[net][:, hog & m.clear.to_numpy()].mean())}
+                if idle:
+                    row[net]["idle"] = float(np.mean([np.average(x[neg] >= t, weights=w) for x, t in zip(runs, limit[net])]))
+                    row[net]["missed_at_equal_idle"] = float(np.mean([(x[hog] < M.threshold_at(x[neg], w, C.PRIMARY_IDLE)).mean() for x in runs]))
+            for a, b in (("third", "second"), ("third", "first"), ("second", "first")):
+                for what, pick in (("", hog), ("clear ", hog & m.clear.to_numpy())):
+                    row[f"{what}{a} minus {b}"] = paired(missed[a][:, pick].mean(0) - missed[b][:, pick].mean(0), m.site[pick], n)
+            out[f"{policy}/{part}"] = row
     return out
+
+
+def paired(diff, site, n):
+    """Mean difference with a 95 % interval from drawing whole camera sites."""
+    code, sites = pd.factorize(site)
+    if not len(sites):
+        return None
+    draws = np.random.default_rng(C.SEED).multinomial(len(sites), np.full(len(sites), 1 / len(sites)), size=n)
+    boot = draws @ np.bincount(code, weights=diff) / (draws @ np.bincount(code))
+    return [float(v) for v in (diff.mean(), *np.percentile(boot, [2.5, 97.5]))]
 
 
 def pct(x):
@@ -187,7 +201,7 @@ def run():
                         if (C.DATA / f"scores_{s}.parquet").exists()} for p in C.POLICIES}
     res["extras"] = {n: extras(n) for n in ("clip", "fp32", "int8")}
     res["checked_labels"] = checked_labels()
-    res["against_first"] = against_first()
+    res["networks"] = compare_networks()
     C.RESULTS.mkdir(exist_ok=True)
     (C.RESULTS / "summary.json").write_text(json.dumps(res, indent=1) + "\n")
     (C.RESULTS / "summary.md").write_text(markdown(res))

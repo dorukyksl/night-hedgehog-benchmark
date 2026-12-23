@@ -24,7 +24,7 @@ def export(seed):
 
     from .net import GridNet
     model = GridNet(pretrained=False)
-    model.load_state_dict(torch.load(C.DATA / "models" / f"seed{seed}.pt", weights_only=True))
+    model.load_state_dict(torch.load(C.DATA / "models" / f"final_seed{seed}.pt", weights_only=True))
     MODELS.mkdir(exist_ok=True)
     torch.onnx.export(model.eval(), torch.zeros(1, 3, H, W), str(FP32), input_names=["x"],
                       output_names=["score"], dynamic_axes={"x": {0: "n"}, "score": {0: "n"}},
@@ -32,6 +32,7 @@ def export(seed):
 
 
 def shrink(calib):
+    import onnx
     from onnxruntime.quantization import (CalibrationDataReader, CalibrationMethod, QuantFormat,
                                           QuantType, quantize_static)
     from onnxruntime.quantization.shape_inference import quant_pre_process
@@ -46,12 +47,14 @@ def shrink(calib):
     with tempfile.TemporaryDirectory() as d:
         pre = Path(d) / "pre.onnx"
         quant_pre_process(str(FP32), str(pre), skip_symbolic_shape=True)
+        # The first two layers hold 0.04 % of the weights but caused most of the int8 error.
+        first_two = [n.name for n in onnx.load(pre).graph.node if n.op_type == "Conv"][:2]
         quantize_static(str(pre), str(INT8), Reader(), quant_format=QuantFormat.QDQ,
                         per_channel=True, activation_type=QuantType.QUInt8,
                         weight_type=QuantType.QInt8, calibrate_method=CalibrationMethod.MinMax,
                         # 7-bit weights: with 8 bits, x86 CPUs that have AVX2 but no VNNI
                         # overflow without an error and the scores change completely.
-                        reduce_range=True)
+                        reduce_range=True, nodes_to_exclude=first_two)
 
 
 def session(path, threads=0):

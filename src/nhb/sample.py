@@ -16,7 +16,7 @@ DIR = C.ROOT / "sample"
 
 def make(per_class=8):
     m = manifest()
-    m = m[(m.split == "test") & m.night & (m.project == "WCT")]
+    m = m[(m.split == "test") & m.night & (m.project == "WCT") & ~m.fresh]
     pick = pd.concat([g.sample(min(len(g), per_class * (3 if l == C.POSITIVE else 1)), random_state=C.SEED)
                       for l, g in m.groupby("label")])
     (DIR / "frames").mkdir(parents=True, exist_ok=True)

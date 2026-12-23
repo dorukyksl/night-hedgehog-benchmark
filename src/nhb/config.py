@@ -40,7 +40,7 @@ EVENT_GAP_MIN = 10          # frames closer than this are one event
 # keep the download small; the test side sets the width of the intervals.
 CAPS = {"train": (9, 3, 6), "val": (11, 4, 8), "test": (16, 5, 10), "heldout": (14, 4, 0)}
 SPLIT = {"train": 0.55, "val": 0.18, "test": 0.27}
-BYTE_BUDGET = int(5.0e9)
+BYTE_BUDGET = int(7.5e9)
 
 CROP_TOP, CROP_BOTTOM = 0.05, 0.10   # camera info bars
 STORE_W, STORE_H = 640, 400
